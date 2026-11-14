@@ -1,0 +1,2 @@
+name: UNO Q Study Controller
+description: Receive Raspberry Pi study status over MQTT; show status and doze seconds on LCD; vibrate after 10 seconds and stop after 3 seconds of Study or Empty.
