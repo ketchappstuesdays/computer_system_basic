@@ -41,6 +41,20 @@ int set_study_status(int stateId, float dozeSeconds) {
   return 1;
 }
 
+// ---- Getters: Linux reads the values currently held by the MCU (for CSV) ----
+int read_state_id() {
+  return (currentState < 0) ? 0 : currentState;   // before first message -> Empty
+}
+
+float read_doze_seconds() {
+  return currentDoze;
+}
+
+int read_vibration_command() {
+  return motorOn ? 1 : 0;                          // actual D9 output state
+}
+// -----------------------------------------------------------------------------
+
 void renderLine(int row, const char *text, char *cache) {
   char padded[17];
   memset(padded, ' ', 16);
@@ -64,6 +78,9 @@ void setup() {
 
   Bridge.begin();
   Bridge.provide_safe("set_study_status", set_study_status);
+  Bridge.provide_safe("read_state_id", read_state_id);
+  Bridge.provide_safe("read_doze_seconds", read_doze_seconds);
+  Bridge.provide_safe("read_vibration_command", read_vibration_command);
 }
 
 void loop() {
