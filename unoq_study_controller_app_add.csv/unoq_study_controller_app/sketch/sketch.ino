@@ -11,13 +11,11 @@ const int VIBRATION_PIN = 9;
 const uint8_t LCD_ADDRESS = 0x27;   // Keep the address that worked before; try 0x3F only if necessary.
 DIYables_LCD_I2C lcd(LCD_ADDRESS, 16, 2);
 
-const unsigned long CLEAR_DELAY_MS = 3000UL; // Study/Empty for 3 seconds -> stop motor
 const unsigned long SIGNAL_TIMEOUT_MS = 5000UL; // No updates 5 seconds -> motor OFF
 const unsigned long LCD_PERIOD_MS = 200UL;
 
 int currentState = -1;
 float currentDoze = 0.0f;
-unsigned long stateBeganMs = 0;
 unsigned long lastMessageMs = 0;
 unsigned long lastLcdMs = 0;
 bool receivedAny = false;
@@ -26,15 +24,18 @@ char cachedRow0[17] = "";
 char cachedRow1[17] = "";
 
 // `provide_safe` invokes this callback from the main sketch context.
-// Keep it short; LCD and motor operations belong in loop().
+// Keep it short. Stop the motor here before acknowledging Study/Empty;
+// LCD updates and the normal motor-ON decision stay in loop().
 int set_study_status(int stateId, float dozeSeconds) {
   if (stateId < 0 || stateId > 2) return 0;
   if (!isfinite(dozeSeconds) || dozeSeconds < 0.0f) return 0;
   const unsigned long now = millis();
-  if (!receivedAny || currentState != stateId) {
-    currentState = stateId;
-    stateBeganMs = now;
+  if (stateId != 2) {
+    // Study/Empty: stop D9 now, so CSV getters also report OFF immediately.
+    digitalWrite(VIBRATION_PIN, LOW);
+    motorOn = false;
   }
+  currentState = stateId;
   currentDoze = (stateId == 2) ? dozeSeconds : 0.0f;
   lastMessageMs = now;
   receivedAny = true;
@@ -92,8 +93,8 @@ void loop() {
     wantMotor = false;  // FAIL SAFE: do not vibrate forever if MQTT / Bridge is lost.
   } else if (currentState == 2) {
     wantMotor = currentDoze > 10.0f; // Strictly greater than 10 seconds.
-  } else if (now - stateBeganMs >= CLEAR_DELAY_MS) {
-    wantMotor = false; // Study or Empty continuously for >= 3s.
+  } else {
+    wantMotor = false; // Study/Empty must not keep a previous vibration ON.
   }
 
   if (wantMotor != motorOn) {
